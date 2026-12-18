@@ -47,6 +47,13 @@
 - Verified frequency calculations and source information using sample papers.
 - Confirmed that existing text similarity detection still works.
 
-### Current Limitations
-- Examination years are assigned manually.
-- Source information is displayed only for exact repeated questions.
+## Day 10 - Web Interface
+
+- Created a separate Git branch for development.
+- Built a simple web interface using Streamlit.
+- Added multiple PDF upload functionality.
+- Displayed repeated questions and their frequencies.
+- Added similar question detection to the webpage.
+- Removed manual year input for easier use.
+- Tested the application using sample question papers.
+- Updated the README and requirements file.
