@@ -2,9 +2,14 @@ import pymupdf
 from collections import Counter
 from difflib import SequenceMatcher
 
-pdf_files = ["sample.pdf", "sample2.pdf", "sample3.pdf"]
+pdf_files = {
+    "sample.pdf": 2024,
+    "sample2.pdf": 2023,
+    "sample3.pdf": 2022
+}
 
 questions = []
+question_sources = {}
 
 for pdf_file in pdf_files:
     document = pymupdf.open(pdf_file)
@@ -26,6 +31,11 @@ for pdf_file in pdf_files:
                 if question not in paper_questions:
                     paper_questions.append(question)
 
+                    if question not in question_sources:
+                        question_sources[question] = []
+
+                    question_sources[question].append(pdf_file)
+
     document.close()
 
     questions.extend(paper_questions)
@@ -37,7 +47,14 @@ total_papers = len(pdf_files)
 for question, count in question_counts.most_common():
     if count > 1:
         frequency = (count / total_papers) * 100
-        print(f"{question} - {count} papers - {frequency:.1f}%")
+        
+        sources = question_sources[question]
+        years = [str(pdf_files[file]) for file in sources]
+
+        print(f"\nQuestion: {question}")
+        print(f"Frequency: {count}/{total_papers} papers ({frequency:.1f}%)")
+        print(f"Years: {', '.join(years)}")
+        print(f"Sources: {', '.join(sources)}")
 
 unique_questions = list(question_counts.keys())
 

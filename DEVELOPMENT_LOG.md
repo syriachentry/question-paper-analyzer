@@ -38,3 +38,15 @@
 - Switched to Python's built-in difflib library.
 - Implemented automated question comparison.
 - Used an initial similarity threshold of 75%.
+
+## Day 9 - Question Source and Year Tracking
+
+- Associated PDF filenames with examination years using a Python dictionary.
+- Implemented source tracking for extracted questions.
+- Displayed examination years and corresponding PDF filenames.
+- Verified frequency calculations and source information using sample papers.
+- Confirmed that existing text similarity detection still works.
+
+### Current Limitations
+- Examination years are assigned manually.
+- Source information is displayed only for exact repeated questions.

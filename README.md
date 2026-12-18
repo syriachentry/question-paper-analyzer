@@ -14,6 +14,7 @@ Students spend considerable time manually comparing question papers to identify 
 - Repeated question detection
 - Frequency analysis
 - Text similarity detection
+- Question source and examination year tracking
 
 ## Technologies Used
 
@@ -28,11 +29,11 @@ Students spend considerable time manually comparing question papers to identify 
 - Similar wording does not guarantee identical meaning
 - Historical frequency cannot predict future questions
 - Actual KTU question papers have not yet been tested
-
+- Examination years are currently assigned manually
 
 ## Future Improvements
 
-- Question source tracking
+- Automatic extraction of examination years from PDFs
 - Interactive web interface
 - Data visualization
 - Improved question extraction and similarity detection
