@@ -57,3 +57,14 @@
 - Removed manual year input for easier use.
 - Tested the application using sample question papers.
 - Updated the README and requirements file.
+
+## Day 11 - User Interface Improvements
+
+- Improved the webpage layout.
+- Added summary statistics.
+- Removed the separate similarity detection section.
+- Improved question matching by handling punctuation and selected instruction words.
+- Added expandable question results.
+- Tested the application with sample PDFs.
+- Removed main.py to avoid duplicate code.
+- Updated the README.

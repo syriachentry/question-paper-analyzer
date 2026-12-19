@@ -1,33 +1,34 @@
 # Question Paper Analyzer
 
-A simple Python project that helps students find repeated and similar questions from previous year examination papers
+A simple Python web application that helps students find repeated questions from previous year exam papers
 
 ## Features
 
 - Upload multiple PDF question papers
 - Find repeated questions
-- Calculate how often a question appears
-- Find similarly worded questions
-- Show which papers contain each repeated question
+- Calculate question frequency and percentage
+- Identify the source files of repeated questions
+- Display summary statistics
+- Expand questions to view their details
 
 ## Technologies Used
 
 - Python
 - Streamlit
 - PyMuPDF
-- Difflib
 
 ## Limitations
 
-- Does not support scanned PDFs yet
+- Scanned PDFs are not supported
 - Works best with simple numbered questions
-- Similar questions may have different meanings
+- Matching handles only limited wording differences
+- Questions spanning multiple lines may be incomplete
 
 ## Future Plans
 
-- Add charts and graphs
-- Improve question detection
+- Improve question extraction
 - Test with actual university question papers
+- Improve error handling
 
 
  **NOTE: The project is under development**
