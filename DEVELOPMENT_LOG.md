@@ -68,3 +68,14 @@
 - Tested the application with sample PDFs.
 - Removed main.py to avoid duplicate code.
 - Updated the README.
+
+## Day 12 - Testing with Actual Question Papers
+
+- Tested the application using four question papers.
+- Improved PDF text extraction using word positions.
+- Added support for multiline questions and subquestions.
+- Improved question number detection.
+- Removed unnecessary headings and examination marks.
+- Added page numbers and question numbers to results.
+- Added warnings for unreadable text.
+- Identified remaining text recognition issues.

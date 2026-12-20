@@ -1,144 +1,377 @@
-import streamlit as st
-import pymupdf
+import re
 from collections import Counter
+import pymupdf
 
 
 # Normalize questions for comparison
-def normalize_question(question):
+def normalize_question(text):
 
-    question = question.lower()
+    text = " ".join(text.lower().split()).rstrip(".?!").strip()
 
-    question = " ".join(question.split())
+    if text.startswith("describe "):
+        text = "explain " + text[len("describe "):]
 
-    question = question.rstrip(".?!").strip()
-
-    if question.startswith("describe "):
-        question = "explain " + question[len("describe "):]
-
-    return question
+    return text
 
 
-# Page configuration
-st.set_page_config(
-    page_title="Question Paper Analyzer",
-    page_icon="📄",
-    layout="wide"
-)
+# Group words into rows based on their position
+def page_rows(page, exam_layout):
 
-st.title("Question Paper Analyzer")
+    words = page.get_text("words")
 
-st.caption(
-    "Upload previous examination papers to identify "
-    "repeated questions and their frequency."
-)
+    rows = []
+    last_y = None
 
-st.divider()
+    for word in sorted(words, key=lambda w: w[1] + w[3]):
+
+        x, top, _, bottom, text = word[:5]
+
+        y = (top + bottom) / 2
+
+        if exam_layout:
+
+            # Remove page headers and footers
+            if y < page.rect.height * 0.085 or y > page.rect.height * 0.91:
+                continue
+
+            if x < page.rect.width * 0.04:
+                continue
+
+            # Remove marks from the right margin
+            if x > page.rect.width * 0.83 and re.fullmatch(
+                r"\(\d{1,2}[)\\]|[347]|10|a?J|g\)", text
+            ):
+                continue
+
+        # Identify words belonging to the same row
+        if last_y is None or y - last_y > page.rect.height * 0.0085:
+            rows.append([])
+
+        rows[-1].append((x, text))
+
+        last_y = y
+
+    # Arrange words from left to right
+    for row in rows:
+
+        row.sort()
+
+        line = " ".join(text for x, text in row).strip()
+
+        yield row[0][0] / page.rect.width, line
 
 
-# Upload PDF files
-uploaded_files = st.file_uploader(
-    "Upload your question papers",
-    type=["pdf"],
-    accept_multiple_files=True
-)
+# Recognize question numbers and subquestions
+NUMBER = re.compile(r"^(\d{1,2})(?:[.)]\s*|\s+)(?=[^\d\s])")
+
+PART = re.compile(r"^\(?([a-d])\)\s+", re.I)
 
 
-if uploaded_files:
+# Separate question numbers from question text
+def split_label(line, exam_layout):
 
-    st.success(f"{len(uploaded_files)} PDF files uploaded successfully!")
+    if exam_layout:
 
-    if st.button("Analyze Questions"):
+        # Correct common scanning mistakes
+        line = line.lstrip(".,'! ")
 
-        questions = []
-        question_sources = {}
-        original_questions = {}
+        line = re.sub(r"^[Il]\s?([0-9Il])(?=\s)", r"1\1", line)
+        line = re.sub(r"^1[Il](?=\s)", "11", line)
+        line = re.sub(r"^[Il](?=\s)", "1", line)
+        line = re.sub(r"^J(?=\s)", "3", line)
+        line = re.sub(r"^l(?=b\))", "", line)
+        line = re.sub(r"^[A-Z]\s+a\)", "? a)", line)
 
-        # Read uploaded PDF files
-        for file in uploaded_files:
+    label = ""
 
-            document = pymupdf.open(
-                stream=file.getvalue(),
-                filetype="pdf"
+    number = NUMBER.match(line)
+
+    if number:
+        label = number.group(1)
+        line = line[number.end():].lstrip("', ")
+
+    elif line.startswith("? a) "):
+        label, line = "?", line[2:]
+
+    part = PART.match(line)
+
+    if part:
+        label += part.group(1).lower()
+        line = line[part.end():]
+
+    return label, line
+
+
+# Extract questions from the PDF
+def extract_questions(document):
+
+    header = document[0].get_text() if len(document) else ""
+
+    exam_layout = bool(re.search(r"HUT\s*300", header, re.I))
+
+    records = []
+    warnings = []
+
+    started = not exam_layout
+
+    parent = ""
+
+    for page in document:
+
+        page_no = page.number + 1
+
+        # Check whether the page contains readable text
+        if not page.get_text().strip():
+
+            warnings.append(
+                f"Page {page_no} has no readable text."
             )
 
-            paper_questions = []
+            continue
 
-            # Extract text from each page
-            for page in document:
+        current = None
 
-                text = page.get_text()
-                lines = text.splitlines()
+        for left, line in page_rows(page, exam_layout):
 
-                for line in lines:
+            # Identify examination sections
+            if re.match(r"^PART\s+[AB]\b", line, re.I):
 
-                    line = line.strip()
+                started = True
+                parent = ""
+                current = None
 
-                    if line and line[0].isdigit():
+                continue
 
-                        question = line.split(".", 1)[-1].strip()
+            if not started or not line:
+                continue
 
-                        normalized = normalize_question(question)
+            # Skip unnecessary headings and instructions
+            if re.match(
+                r"^(?:[-( ]*answer\b|module\b|-?or\b|page\s+\d|downloaded from)",
+                line,
+                re.I
+            ):
+                current = None
+                continue
 
-                        # Avoid duplicates within the same paper
-                        if normalized and normalized not in paper_questions:
+            # Skip centered headings
+            if exam_layout and left > 0.35:
 
-                            paper_questions.append(normalized)
+                current = None
+                continue
 
-                            # Store original questions
-                            if normalized not in original_questions:
-                                original_questions[normalized] = question
+            # Identify potentially unreadable text
+            if re.search(r'[:;^"]{4,}', line):
 
-                            # Store source filenames
-                            if normalized not in question_sources:
-                                question_sources[normalized] = []
+                warnings.append(
+                    f"Page {page_no} has a garbled line. "
+                    "Check the original PDF."
+                )
 
-                            question_sources[normalized].append(file.name)
+                current = None
+                continue
 
-            document.close()
+            label, body = split_label(line, exam_layout)
 
-            questions.extend(paper_questions)
+            # Identify a new question
+            if label and any(c.isalpha() for c in body):
 
-        # Calculate frequency
-        question_counts = Counter(questions)
+                # Connect subquestions with parent numbers
+                if label in ("a", "b", "c", "d"):
 
-        total_papers = len(uploaded_files)
-        total_unique = len(question_counts)
+                    label = (parent or "?") + label
 
-        total_repeated = sum(
-            1 for count in question_counts.values() if count > 1
+                else:
+
+                    parent = label.rstrip("abcd")
+
+                if "?" in label:
+
+                    warnings.append(
+                        f"Page {page_no} has an unclear question number."
+                    )
+
+                current = [page_no, label, body]
+
+                records.append(current)
+
+            # Combine multiline questions
+            elif current and len(line) > 1 and any(
+                c.isalpha() for c in line
+            ):
+
+                current[2] += " " + line
+
+    return records, list(dict.fromkeys(warnings))
+
+
+# Streamlit web application
+def run_app():
+
+    import streamlit as st
+
+    # Page configuration
+    st.set_page_config(
+        page_title="Question Paper Analyzer",
+        page_icon="📄",
+        layout="wide"
+    )
+
+    st.title("Question Paper Analyzer")
+
+    st.caption(
+        "Upload one PDF per exam. "
+        "Each question counts at most once per paper."
+    )
+
+    # PDF upload section
+    files = st.file_uploader(
+        "Upload your question papers",
+        type=["pdf"],
+        accept_multiple_files=True
+    )
+
+    if not files or not st.button("Analyze Questions"):
+        return
+
+    sources = {}
+    originals = {}
+    counts = Counter()
+
+    readable_papers = 0
+
+    # Process each uploaded PDF
+    for file in files:
+
+        try:
+
+            with pymupdf.open(
+                stream=file.getvalue(),
+                filetype="pdf"
+            ) as document:
+
+                # Check for password-protected PDFs
+                if document.needs_pass:
+
+                    st.warning(
+                        f"{file.name} needs a password and was skipped."
+                    )
+
+                    continue
+
+                records, warnings = extract_questions(document)
+
+        except (RuntimeError, ValueError, pymupdf.FileDataError):
+
+            st.warning(
+                f"Could not read {file.name}. This file was skipped."
+            )
+
+            continue
+
+        # Display extraction warnings
+        for warning in warnings:
+
+            st.warning(f"{file.name} — {warning}")
+
+        if not records:
+
+            st.warning(
+                f"No questions found in {file.name}. "
+                "Excluded from the totals."
+            )
+
+            continue
+
+        readable_papers += 1
+
+        # Preview extracted questions
+        with st.expander(
+            f"{file.name} — {len(records)} questions and subquestions"
+        ):
+
+            for page, label, body in records:
+
+                st.text(f"Page {page} | {label}   {body}")
+
+        # Prevent duplicate counting within a paper
+        seen = set()
+
+        for page, label, body in records:
+
+            key = normalize_question(body)
+
+            if key and key not in seen:
+
+                seen.add(key)
+
+                counts[key] += 1
+
+                originals.setdefault(key, body)
+
+                sources.setdefault(key, []).append(
+                    f"{file.name} (page {page}, {label})"
+                )
+
+    if not readable_papers:
+        return
+
+    # Display analysis summary
+    st.subheader("Analysis Summary")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric("Question Papers", readable_papers)
+
+    col2.metric("Unique Questions", len(counts))
+
+    col3.metric(
+        "Repeated Questions",
+        sum(n > 1 for n in counts.values())
+    )
+
+    st.caption(
+        "These counts use readable questions only. "
+        "Check the previews for scan errors."
+    )
+
+    st.divider()
+
+    # Display repeated questions
+    st.subheader("Repeated Questions")
+
+    if readable_papers == 1:
+
+        st.info(
+            "Upload at least two readable papers "
+            "to find repetitions."
         )
 
-        # Display summary
-        st.subheader("Analysis Summary")
+    elif max(counts.values(), default=0) < 2:
 
-        col1, col2, col3 = st.columns(3)
+        st.info("No repeated questions found in the extracted text.")
 
-        col1.metric("Question Papers", total_papers)
-        col2.metric("Unique Questions", total_unique)
-        col3.metric("Repeated Questions", total_repeated)
+    for key, count in counts.most_common():
 
-        st.divider()
+        if count > 1:
 
-        # Display expandable results
-        st.subheader("Repeated Questions")
+            with st.expander(originals[key]):
 
-        if total_repeated == 0:
-            st.info("No repeated questions found.")
+                st.write(
+                    f"**Frequency:** {count}/{readable_papers} papers"
+                )
 
-        for question, count in question_counts.most_common():
+                st.write(
+                    f"**Percentage:** {100 * count / readable_papers:.1f}%"
+                )
 
-            if count > 1:
+                st.write("**Sources**")
 
-                frequency = (count / total_papers) * 100
+                for source in sources[key]:
 
-                sources = question_sources[question]
+                    st.text(source)
 
-                original = original_questions[question]
 
-                with st.expander(original):
-
-                    st.write(f"**Frequency:** {count}/{total_papers} papers")
-
-                    st.write(f"**Percentage:** {frequency:.1f}%")
-
-                    st.write(f"**Sources:** {', '.join(sources)}")
+# Start the application
+if __name__ == "__main__":
+    run_app()
