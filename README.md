@@ -10,25 +10,28 @@ A simple Python web application that helps students find repeated questions from
 - Identify the source files of repeated questions
 - Display summary statistics
 - Expand questions to view their details
+- Extract multiline questions and subquestions
+- Display page numbers and question numbers
+- Preview extracted questions
+- Warn users about unreadable text
 
 ## Technologies Used
 
 - Python
 - Streamlit
 - PyMuPDF
+- Regular Expressions (Regex)
 
 ## Limitations
 
-- Scanned PDFs are not supported
-- Works best with simple numbered questions
-- Matching handles only limited wording differences
-- Questions spanning multiple lines may be incomplete
+- Image-only PDFs are not supported
+- Scanning errors may affect accuracy
+- Different examination formats may require additional support
+- Differently worded questions may not be recognized as repeated
 
 ## Future Plans
 
 - Improve question extraction
-- Test with actual university question papers
 - Improve error handling
-
 
  **NOTE: The project is under development**
